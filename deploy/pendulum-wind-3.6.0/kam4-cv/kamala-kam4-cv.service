@@ -1,0 +1,31 @@
+# Timestamp: 2026-12-03 | Version: 4.4.0 | Author & Credits: https://www.alawise.es/1-s
+[Unit]
+Description=Kamala KAM4 pendulum and windchime computer vision
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=kamala-kam4-cv
+LogsDirectory=kamala-kam4-cv
+LogsDirectoryMode=0750
+# Keep the acquisition script's original path inside the service's mount namespace.
+# Historic host logs under /opt are preserved; new alarms are in /var/log.
+TemporaryFileSystem=/opt
+BindPaths=/var/log/kamala-kam4-cv:/opt/1wise/pecks
+Environment="KAMALA_KAM4_SOURCE=http://10.42.0.41:8080/?out_fmt=stream"
+Environment=KAMALA_KAM4_PORT=8074
+EnvironmentFile=-/etc/sysconfig/kamala-kam4-cv
+ExecStart=/usr/bin/python3 -I -u /usr/local/libexec/kamala/cv-kam4-excalibur.py ${KAMALA_KAM4_SOURCE} ${KAMALA_KAM4_PORT}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

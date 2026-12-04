@@ -1,0 +1,25 @@
+/* Timestamp: 2026-11-19 | Version: 3.0.0 | Author & Credits: https://www.alawise.es/1-s */
+.reader-mast {display:flex;flex-wrap:wrap;gap:1rem 3rem;align-items:center;justify-content:space-between;padding:1.1rem clamp(1rem,5vw,5rem);border-bottom:1px solid #413748}
+.reader-mast .brand {display:inline-flex;align-items:center;gap:.75rem;color:#f2ebf8;text-decoration:none;font:2rem Georgia,serif}
+.reader-mast nav {display:flex;flex-wrap:wrap;gap:1.15rem;font-size:.95rem}
+.reader-mast nav a[aria-current] {color:#e9ddff;text-decoration:underline;text-underline-offset:.4em}
+.reader-shell main {max-width:78rem;margin-inline:auto}
+.reader-shell main .page-hero {display:block;min-height:0;padding:clamp(3rem,8vw,7rem) clamp(1.2rem,5vw,5rem) 2rem}
+.reader-shell .page-hero p,.reader-shell .section>p,.reader-shell article p {max-width:72ch;line-height:1.75}
+.reader-shell .page-hero nav,.reader-shell .section p a {line-height:1.9}
+.reader-shell .section {padding:clamp(1.8rem,4vw,3.6rem) clamp(1.2rem,5vw,5rem)}
+.reader-shell h1 {overflow-wrap:break-word}
+.reader-shell article {border-block-start:1px solid #3d3248;padding-block:1.25rem}
+.reader-shell article h3 {margin-block:.25em .65em}
+.reader-shell .api-table-wrap {overflow-x:auto}
+.reader-shell .api-table th,.reader-shell .api-table td {white-space:normal;text-align:start}
+.reader-shell .rune-card {border-block-start:1px solid #483956;padding:1.15rem 0}
+.reader-shell .rune-card summary {cursor:pointer;font-size:1.3rem}
+.reader-shell .rune-line {font-size:2.4rem;letter-spacing:.13em;color:#dac6ff}
+.reader-shell [lang="krl-Runr"] {font-family:"Kamala Runes","Noto Sans Runic","Segoe UI Historic",sans-serif}
+@font-face {font-family:"Kamala Runes";src:url("/assets/readers/NotoSansRunic.ttf") format("truetype");font-display:swap}
+.reader-shell[dir="rtl"] main,.reader-shell[dir="rtl"] .page-hero {text-align:start}
+.reader-shell[dir="rtl"] h1,.reader-shell[dir="rtl"] h2,.reader-shell[dir="rtl"] h3 {font-family:Georgia,"Times New Roman",serif;letter-spacing:normal}
+.reader-shell[dir="rtl"] p,.reader-shell[dir="rtl"] dd {line-height:1.85}
+.reader-shell footer {display:flex;flex-wrap:wrap;gap:1.5rem}
+@media(max-width:640px) {.reader-shell .reading {display:block}.reader-shell .page-hero h1 {font-size:clamp(2.55rem,10vw,4rem)}}

@@ -1,0 +1,26 @@
+/* Timestamp: 2026-12-03 | Version: 3.0.1 | Author & Credits: https://www.alawise.es/1-s */
+[data-portable-chance] {font-size: 1rem;}
+[data-portable-chance] [hidden] {display:none !important;}
+.portable-shell {width:min(100%, 76rem); margin-inline:auto; padding:clamp(1.1rem,4vw,3rem);}
+.portable-top {display:flex; align-items:center; justify-content:space-between; gap:1rem;}
+.portable-brand {display:flex; align-items:center; gap:.7rem; font:1.1rem Georgia,serif; letter-spacing:.07em;}
+.portable-brand svg {width:2.6rem;height:2.6rem;}
+.portable-flags {display:flex; gap:.4rem;}
+.portable-flags a {display:grid;place-items:center; width:2.65rem; height:2.65rem; border:1px solid transparent; border-radius:.4rem; font-size:1.45rem;}
+.portable-flags svg {width:1.45rem;height:1.05rem;}
+.portable-flags [aria-current], .portable-nav [aria-current] {border-color:var(--copper);background:#211c31;}
+.portable-shell h1 {font:normal clamp(2.3rem,5.3vw,4.2rem)/1.08 Georgia,serif; margin:2.5rem 0 1.1rem;}
+.portable-intro {max-width:44rem;color:var(--muted);}
+.portable-nav {display:flex; flex-wrap:wrap;gap:.5rem; margin:1.4rem 0;}
+.portable-nav a {padding:.6rem 1rem; border:1px solid var(--line);border-radius:2rem;}
+.portable-shell .article-experiment {padding:1.6rem 0 1rem; margin:0; width:100%;}
+.portable-shell .article-experiment h2 {font:normal clamp(1.8rem,3.8vw,3.1rem)/1.1 Georgia,serif;}
+.portable-shell .chance-controls label, .portable-shell button, .portable-shell summary {font-size:1rem;}
+.portable-shell .chance-controls select,.portable-shell .chance-controls input:not([type=file]) {font-size:1rem;}
+.portable-shell .rune-tile label {display:flex; align-items:center; justify-content:center; gap:.45rem; cursor:pointer;}
+.portable-shell .rune-tile input {width:1.1rem;height:1.1rem;}
+.portable-deck {margin-block:1rem; display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:1rem;}
+.portable-shell details {margin-block:1rem;}
+.portable-notices pre {white-space:pre-wrap;overflow-wrap:anywhere;font: .9rem/1.5 monospace;}
+.sampler-choice {display:grid;gap:.45rem;max-width:28rem;font-size:1rem;}
+.sampler-choice select {font:inherit;padding:.5rem;}

@@ -1,0 +1,13 @@
+# Timestamp: 2026-11-07
+# Version: 1.0.0
+# Author & Credits: https://www.alawise.es/1-s
+[Unit]
+Description=Sample Kamala Mic 1 once a minute
+
+[Timer]
+OnActiveSec=1s
+OnUnitInactiveSec=60s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

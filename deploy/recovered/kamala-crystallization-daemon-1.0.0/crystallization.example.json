@@ -1,0 +1,15 @@
+{
+  "source": "https://kam.2to1.me/stream/cam5",
+  "sample_id": "",
+  "material": "inositol-cuso4",
+  "condition_code": "",
+  "phase": null,
+  "north_deg": null,
+  "mirrored": false,
+  "roi": null,
+  "record_interval_minutes": 15,
+  "contrast_min": 22,
+  "min_area_px": 80,
+  "min_axis_ratio": 2.2,
+  "min_sharpness": 8
+}
