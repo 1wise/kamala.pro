@@ -1,0 +1,37 @@
+# Timestamp: 2026-11-07
+# Version: 1.0.0
+# Author & Credits: https://www.alawise.es/1-s
+[Unit]
+Description=Kamala Mic 1 crystallization capture
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=kamala-crystallization
+Group=kamala-crystallization
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/kamala/crystallization_feed.py --output /var/www/kamala.pro/html/telemetry-crystallization/state.json
+TimeoutStartSec=40s
+UMask=0077
+StateDirectory=kamala-crystallization
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/www/kamala.pro/html/telemetry-crystallization
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+TasksMax=16
+MemoryMax=256M
+CPUQuota=40%

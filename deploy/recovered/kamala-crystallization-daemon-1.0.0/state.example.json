@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "updated_at": "2026-01-01T10:25:00Z",
+  "observations": [
+    {
+      "sample_id": "EXAMPLE",
+      "material": "glycine",
+      "condition_code": "A",
+      "phase": 2,
+      "observed_at": "2026-01-01T10:25:00Z",
+      "north_deg": 5,
+      "mirrored": false,
+      "axes_deg": [18, 22, 32],
+      "notes": "Synthetic example for the data contract."
+    }
+  ]
+}
