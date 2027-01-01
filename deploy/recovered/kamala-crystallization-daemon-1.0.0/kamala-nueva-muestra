@@ -1,0 +1,215 @@
+#!/usr/bin/python3
+"""Kamala · cambio de muestra del microscopio, v1.0.0 (2027-01-01)."""
+import argparse
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import fcntl
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+ACCOUNT = 'kamala-crystallization'
+TIMER = 'kamala-crystallization.timer'
+SERVICE = 'kamala-crystallization.service'
+CONFIG = Path('/etc/kamala/crystallization.json')
+STATE = Path('/var/lib/kamala-crystallization')
+PUBLIC = Path('/var/www/kamala.pro/html/telemetry-crystallization/state.json')
+BACKUPS = Path('/var/backups/kamala-crystallization')
+COLLECTOR = Path('/usr/local/libexec/kamala/crystallization_feed.py')
+PAT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,31}')
+STATE_FILES = ('reference.png', 'history.sqlite3', 'history.sqlite3-wal', 'history.sqlite3-shm', 'history.sqlite3-journal', 'latest.jpg')
+
+
+def run(*args, **kw):
+    return subprocess.run(args, check=True, **kw)
+
+
+def code(value, maxlen=32):
+    if not PAT.fullmatch(value) or len(value) > maxlen:
+        raise ValueError('Código inválido: ' + value)
+    return value
+
+
+def regular(path):
+    try:
+        s = path.lstat()
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(s.st_mode):
+        raise ValueError(f'No es un fichero regular: {path}')
+    return True
+
+
+def read_id(db, fallback):
+    if not regular(db):
+        return fallback
+    # The timer is stopped and capture.lock held. Read-only avoids changing history.
+    with sqlite3.connect(db.as_uri() + '?mode=ro', uri=True) as con:
+        if con.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
+            raise ValueError('Historial SQLite dañado; se conserva sin cambios.')
+        exists = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='history'").fetchone()
+        row = con.execute('SELECT observation FROM history ORDER BY id DESC LIMIT 1').fetchone() if exists else None
+    return json.loads(row[0]).get('sample_id') or fallback if row else fallback
+
+
+def read_config(path):
+    if not regular(path):
+        raise ValueError('No existe configuración de captura.')
+    cfg = json.loads(path.read_text())
+    if not isinstance(cfg, dict) or not cfg.get('roi'):
+        raise ValueError('Configura primero el ROI del microscopio.')
+    return cfg
+
+
+def wait_service():
+    run('systemctl', 'stop', TIMER)
+    deadline = time.monotonic() + 50
+    while True:
+        status = run('systemctl', 'show', SERVICE, '-p', 'ActiveState', '--value', capture_output=True, text=True).stdout.strip()
+        if status in ('inactive', 'failed'):
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError('La captura anterior sigue activa; reintenta tras comprobar el servicio.')
+        time.sleep(1)
+
+
+def atomic_bytes(data, dest, uid, gid, mode):
+    # A file replacement and fsync in the actual target filesystem.
+    fd, name = tempfile.mkstemp(prefix='.nueva-muestra-', dir=dest.parent)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            out.write(data)
+            os.fchown(out.fileno(), uid, gid)
+            os.fchmod(out.fileno(), mode)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(name, dest)
+        dfd = os.open(dest.parent, os.O_DIRECTORY)
+        try: os.fsync(dfd)
+        finally: os.close(dfd)
+    finally:
+        if os.path.exists(name): os.unlink(name)
+
+
+def archive_file(src, dest):
+    if not regular(src): return None
+    st = src.stat()
+    shutil.copy2(src, dest)
+    os.chown(dest, st.st_uid, st.st_gid)
+    with dest.open('rb') as f:
+        os.fsync(f.fileno())
+    if dest.read_bytes() != src.read_bytes():
+        raise OSError(f'Copia no coincide: {src}')
+    return (st.st_uid, st.st_gid, stat.S_IMODE(st.st_mode))
+
+
+def capture(stage, config, reference):
+    cmd = ['runuser','-u',ACCOUNT,'--','env','OPENBLAS_NUM_THREADS=1','OMP_NUM_THREADS=1', '/usr/bin/python3','-I',str(COLLECTOR),'--config',str(config),'--state-dir',str(stage),'--output',str(stage/'state.json')]
+    run(*cmd, *(['--reference'] if reference else []))
+
+
+def restore_labels(paths):
+    if shutil.which('restorecon'):
+        run('restorecon', '-F', *map(str, paths))
+
+
+def switch(args, uid, gid, config=CONFIG, state=STATE, public=PUBLIC, backups=BACKUPS):
+    cfg = read_config(config)
+    code(args.sample)
+    cfg['sample_id'] = args.sample
+    cfg['phase'] = args.phase
+    if args.material is not None: cfg['material'] = code(args.material)
+    if args.condition is not None: cfg['condition_code'] = code(args.condition,16) if args.condition else ''
+    # Lock serializes two operator changes, independent of collector's own lock.
+    backups.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(backups, 0o700)
+    with (backups/'change.lock').open('ab') as change:
+        fcntl.flock(change, fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if args.ready:
+            state_timer = run('systemctl','show',TIMER,'-p','ActiveState','--value',capture_output=True,text=True).stdout.strip()
+            if state_timer not in ('inactive','failed'):
+                raise ValueError('--ready requiere haber pausado el temporizador ANTES de cambiar la muestra.')
+        wait_service()
+        lockfd = os.open(state/'capture.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+        with os.fdopen(lockfd, 'rb+') as lock:
+            os.fchown(lock.fileno(),uid,gid)
+            fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
+            old_id = read_id(state/'history.sqlite3', read_config(config).get('sample_id','unknown'))
+            if old_id == args.sample and not args.same_id:
+                raise ValueError('La muestra ya está activa. Usa otro ID (o --same-id para una nueva sesión intencionada).')
+            stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+            archive = backups / f'muestra-{old_id if PAT.fullmatch(str(old_id)) else "sin-id"}-{stamp}'
+            archive.mkdir(mode=0o700)
+            sources = {name:state/name for name in STATE_FILES}
+            sources.update({'config-before.json':config,'state.json':public,'state.json.bak':public.with_suffix('.json.bak')})
+            saved = {name:archive_file(path,archive/name) for name,path in sources.items()}
+            print('Copia de la sesión anterior:', archive, flush=True)
+            if not args.ready:
+                if not sys.stdin.isatty():
+                    raise ValueError('Se necesita una terminal interactiva o --ready tras pausar la captura.')
+                input('Cambia la muestra física; verifica encuadre y enfoque. Pulsa Enter para capturar la referencia nueva (Ctrl+C cancela): ')
+            with tempfile.TemporaryDirectory(prefix='.nueva-muestra-',dir=state) as tmp:
+                stage=Path(tmp)
+                os.chown(stage,uid,gid)
+                staged_cfg=stage/'config.json'
+                atomic_bytes((json.dumps(cfg,indent=2,ensure_ascii=False)+'\n').encode(),staged_cfg,uid,gid,0o600)
+                # No live file changes until both reference and first reading succeed.
+                capture(stage,staged_cfg,True)
+                capture(stage,staged_cfg,False)
+                for file in ('reference.png','history.sqlite3','latest.jpg','state.json'):
+                    if not regular(stage/file): raise ValueError('Falta resultado: '+file)
+                result=json.loads((stage/'state.json').read_text())
+                rows=result.get('observations',[])
+                if not rows or any(r.get('sample_id')!=args.sample or r.get('phase')!=args.phase for r in rows):
+                    raise ValueError('La primera lectura no corresponde a la muestra nueva.')
+                if read_id(stage/'history.sqlite3','')!=args.sample:
+                    raise ValueError('El nuevo historial no corresponde a la muestra.')
+                # Archive was checked; preserve old state on any partial replacement error.
+                try:
+                    for name in STATE_FILES:
+                        src=stage/name; dest=state/name
+                        if regular(src): atomic_bytes(src.read_bytes(),dest,uid,gid,0o600)
+                        else: dest.unlink(missing_ok=True)
+                    cstat=config.stat()
+                    atomic_bytes(staged_cfg.read_bytes(),config,cstat.st_uid,cstat.st_gid,stat.S_IMODE(cstat.st_mode))
+                    atomic_bytes((stage/'state.json').read_bytes(),public,uid,gid,0o644)
+                    public.with_suffix('.json.bak').unlink(missing_ok=True)
+                    restore_labels([p for p in sources.values() if p.exists()])
+                except BaseException:
+                    for name, dest in sources.items():
+                        if saved[name] is None: dest.unlink(missing_ok=True)
+                        else: atomic_bytes((archive/name).read_bytes(),dest,*saved[name])
+                    restore_labels([p for p in sources.values() if p.exists()])
+                    raise
+            print(f'Muestra {args.sample}: {result["capture_status"]}, {len(rows)} observación inicial.',flush=True)
+        run('systemctl','start',TIMER)
+        run('systemctl','is-active','--quiet',TIMER)
+    print('Temporizador activo. Calibración y encuadre anteriores conservados.')
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('sample',help='Identificador nuevo, p. ej. CRISTALES-002')
+    p.add_argument('--material')
+    p.add_argument('--condition')
+    p.add_argument('--phase', type=int, choices=range(4), default=0, help='0 líquido (por defecto), 1 aparición, 2 crecimiento, 3 final')
+    p.add_argument('--ready',action='store_true',help='La muestra ya está preparada y el temporizador estaba pausado antes del cambio físico')
+    p.add_argument('--same-id',action='store_true',help='Archivar y abrir deliberadamente otra sesión con igual ID')
+    args=p.parse_args()
+    if os.geteuid()!=0: p.exit(1,'Ejecuta con sudo.\n')
+    os.umask(0o077)
+    account=pwd.getpwnam(ACCOUNT)
+    try: switch(args,account.pw_uid,account.pw_gid)
+    except (Exception,KeyboardInterrupt) as err:
+        p.exit(1,f'No se ha completado el cambio: {err}\nSi el temporizador se detuvo, no lo reinicies con la muestra física nueva y la referencia antigua. Corrige el fallo y repite.\n')
+
+if __name__=='__main__': main()
